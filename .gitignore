@@ -1,0 +1,16 @@
+# Never publish device images, configuration or unredacted logs.
+*.bin
+*.fd
+*.img
+*.rom
+*.efi
+*.map
+*.dump/
+*.report.txt
+*.guids.csv
+*.log
+vender
+VENDER
+raw-evidence/
+private/
+__pycache__/

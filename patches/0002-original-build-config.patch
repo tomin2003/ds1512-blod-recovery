@@ -1,0 +1,12 @@
+diff --git a/MdeModulePkg/MdeModulePkg.dsc b/MdeModulePkg/MdeModulePkg.dsc
+index ebceafc..3ecf63f 100644
+--- a/MdeModulePkg/MdeModulePkg.dsc
++++ b/MdeModulePkg/MdeModulePkg.dsc
+@@ -196,6 +196,7 @@
+ 
+ [PcdsFixedAtBuild]
+   gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x0f
++  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80400043
+   gEfiMdePkgTokenSpaceGuid.PcdReportStatusCodePropertyMask|0x06
+   gEfiMdeModulePkgTokenSpaceGuid.PcdMaxSizeNonPopulateCapsule|0x0
+   gEfiMdeModulePkgTokenSpaceGuid.PcdMaxSizePopulateCapsule|0x0

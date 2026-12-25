@@ -1,0 +1,99 @@
+diff --git a/MdeModulePkg/Bus/Pci/EhciDxe/Ehci.c b/MdeModulePkg/Bus/Pci/EhciDxe/Ehci.c
+index b4f1a50..828bb9f 100644
+--- a/MdeModulePkg/Bus/Pci/EhciDxe/Ehci.c
++++ b/MdeModulePkg/Bus/Pci/EhciDxe/Ehci.c
+@@ -473,7 +473,9 @@ EhcSetRootHubPortFeature (
+       //
+       State |= PORTSC_RESET;
+       State &= ~PORTSC_ENABLED;
++      gBS->Stall (10000);
+       EhcWriteOpReg (Ehc, Offset, State);
++      gBS->Stall (10000);
+       break;
+ 
+     case EfiUsbPortPower:
+@@ -574,7 +576,9 @@ EhcClearRootHubPortFeature (
+       // Clear PORT_RESET means clear the reset signal.
+       //
+       State &= ~PORTSC_RESET;
++      gBS->Stall (10000);
+       EhcWriteOpReg (Ehc, Offset, State);
++      gBS->Stall (10000);
+       break;
+ 
+     case EfiUsbPortOwner:
+diff --git a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h
+index 21a2421..614d1e3 100644
+--- a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h
++++ b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBus.h
+@@ -215,6 +215,7 @@ struct _USB_INTERFACE {
+   USB_HUB_API                 *HubApi;
+   UINT8                       NumOfPort;
+   EFI_EVENT                   HubNotify;
++  BOOLEAN                     ForceInitialScan;
+ 
+   //
+   // Data used only by normal hub devices
+diff --git a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbEnumer.c b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbEnumer.c
+index b3a4063..d958c10 100644
+--- a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbEnumer.c
++++ b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbEnumer.c
+@@ -1075,7 +1075,13 @@ UsbRootHubEnumeration (
+   UINT8          Index;
+   USB_DEVICE     *Child;
+ 
++  EFI_USB_PORT_STATUS  PortState;
++  EFI_STATUS           Status;
++  BOOLEAN              ForceScan;
++
+   RootHub = (USB_INTERFACE *)Context;
++  ForceScan = RootHub->ForceInitialScan;
++  RootHub->ForceInitialScan = FALSE;
+ 
+   for (Index = 0; Index < RootHub->NumOfPort; Index++) {
+     Child = UsbFindChild (RootHub, Index);
+@@ -1084,6 +1090,32 @@ UsbRootHubEnumeration (
+       UsbRemoveDevice (Child);
+     }
+ 
++    if (ForceScan && (UsbFindChild (RootHub, Index) == NULL)) {
++      Status = RootHub->HubApi->GetPortStatus (
++                                 RootHub,
++                                 Index,
++                                 &PortState
++                                 );
++
++      if (!EFI_ERROR (Status)) {
++        DEBUG ((DEBUG_ERROR,
++          "HLMO ENUM: Port=%d Status=%04x Change=%04x\n",
++          Index, PortState.PortStatus, PortState.PortChangeStatus));
++
++        if (USB_BIT_IS_SET (PortState.PortStatus, USB_PORT_STAT_CONNECTION) &&
++            !USB_BIT_IS_SET (PortState.PortStatus, USB_PORT_STAT_OVERCURRENT)) {
++          Status = UsbEnumerateNewDev (RootHub, Index, TRUE);
++
++          DEBUG ((DEBUG_ERROR,
++            "HLMO ENUM: Forced enumeration port %d result=%r\n",
++            Index, Status));
++
++          RootHub->HubApi->ClearPortChange (RootHub, Index);
++          continue;
++        }
++      }
++    }
++
+     UsbEnumeratePort (RootHub, Index);
+   }
+ }
+diff --git a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c
+index 1a473d0..4849368 100644
+--- a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c
++++ b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c
+@@ -988,6 +988,7 @@ UsbRootHubInit (
+   // It should signal the event immediately here, or device detection
+   // by bus enumeration might be delayed by the timer interval.
+   //
++  HubIf->ForceInitialScan = TRUE;
+   gBS->SignalEvent (HubIf->HubNotify);
+ 
+   Status = gBS->SetTimer (

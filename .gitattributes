@@ -1,0 +1,5 @@
+# Preserve the archived mixed LF/CRLF patch bytes exactly.
+*.patch -text
+*.md text eol=lf
+*.txt text eol=lf
+*.py text eol=lf
